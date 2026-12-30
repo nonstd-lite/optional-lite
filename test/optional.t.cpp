@@ -1675,7 +1675,7 @@ CASE( "optional: Invalid copy/move constructible/assignable detection" "[.issue-
 #endif
 }
 
-CASE( "optional: Invalid copy/move constructible/assignable detection - Copy constructible" "[.issue-61-test]" )
+CASE( "optional: Copy constructible" "[issue-61-test]" )
 {
 #if optional_CPP11_140
     using issue_61::A;
@@ -1686,11 +1686,17 @@ CASE( "optional: Invalid copy/move constructible/assignable detection - Copy con
 
     EXPECT_NOT( std::is_copy_constructible<B>::value );
     EXPECT_NOT( std::is_copy_constructible<nonstd::optional<B>>::value );
+    EXPECT_NOT( std::is_copy_constructible<nonstd::optional<MoveOnly>>::value );
+    EXPECT( std::is_copy_constructible<nonstd::optional<const int>>::value );
+
+    nonstd::optional<const int> original( 42 );
+    nonstd::optional<const int> copy( original );
+    EXPECT( *copy == 42 );
 #else
 #endif
 }
 
-CASE( "optional: Invalid copy/move constructible/assignable detection - Move constructible" "[.issue-61-test]" )
+CASE( "optional: Move constructible" "[issue-61-test]" )
 {
 #if optional_CPP11_140
     using issue_61::A;
@@ -1701,11 +1707,13 @@ CASE( "optional: Invalid copy/move constructible/assignable detection - Move con
 
     EXPECT_NOT( std::is_move_constructible<B>::value );
     EXPECT_NOT( std::is_move_constructible<nonstd::optional<B>>::value );
+    EXPECT( std::is_move_constructible<nonstd::optional<MoveOnly>>::value );
+    EXPECT( std::is_move_constructible<nonstd::optional<const int>>::value );
 #else
 #endif
 }
 
-CASE( "optional: Invalid copy/move constructible/assignable detection - Copy assignable" "[.issue-61-test]" )
+CASE( "optional: Copy assignable" "[issue-61-test]" )
 {
 #if optional_CPP11_140
     using issue_61::A;
@@ -1716,11 +1724,13 @@ CASE( "optional: Invalid copy/move constructible/assignable detection - Copy ass
 
     EXPECT_NOT( std::is_copy_assignable<B>::value );
     EXPECT_NOT( std::is_copy_assignable<nonstd::optional<B>>::value );
+    EXPECT_NOT( std::is_copy_assignable<nonstd::optional<MoveOnly>>::value );
+    EXPECT_NOT( std::is_copy_assignable<nonstd::optional<const int>>::value );
 #else
 #endif
 }
 
-CASE( "optional: Invalid copy/move constructible/assignable detection - Move assignable" "[.issue-61-test]" )
+CASE( "optional: Move assignable" "[issue-61-test]" )
 {
 #if optional_CPP11_140
     using issue_61::A;
@@ -1731,6 +1741,12 @@ CASE( "optional: Invalid copy/move constructible/assignable detection - Move ass
 
     EXPECT_NOT( std::is_move_assignable<B>::value );
     EXPECT_NOT( std::is_move_assignable<nonstd::optional<B>>::value );
+    EXPECT( std::is_move_assignable<nonstd::optional<MoveOnly>>::value );
+    EXPECT_NOT( std::is_move_assignable<nonstd::optional<const int>>::value );
+
+    nonstd::optional<MoveOnly> empty;
+    empty = {};
+    EXPECT_NOT( empty.has_value() );
 #else
 #endif
 }

@@ -776,6 +776,12 @@ union storage_t
 
     storage_t() optional_is_default
 
+#if optional_CPP11_OR_GREATER
+    // Never let an implicit copy of optional copy the raw storage.
+    storage_t( storage_t const & ) = delete;
+    storage_t & operator=( storage_t const & ) = delete;
+#endif
+
     explicit storage_t( value_type const & v )
     {
         construct_value( v );
@@ -783,7 +789,7 @@ union storage_t
 
     void construct_value( value_type const & v )
     {
-        ::new( value_ptr() ) value_type( v );
+        ::new( ptr() ) value_type( v );
     }
 
 #if optional_CPP11_OR_GREATER
@@ -951,6 +957,25 @@ private:
 
     typedef void (optional::*safe_bool)() const;
 
+#if optional_CPP11_OR_GREATER
+    // A constructor template cannot suppress an implicit copy constructor.
+    // When an operation is unavailable, change its parameter type and let
+    // storage_t delete the implicitly declared copy operation.
+    // This type must not accept {} in overload resolution.
+    struct disabled { disabled( disabled const & ); };
+    typedef typename std11::conditional<
+        std::is_copy_constructible<T>::value, optional, disabled
+    >::type copy_source;
+    typedef typename std11::conditional<
+        std::is_copy_constructible<T>::value && std11::is_assignable<T &, T const &>::value,
+        optional, disabled
+    >::type copy_assign_source;
+    typedef typename std11::conditional<
+        std11::is_move_constructible<T>::value && std11::is_assignable<T &, T &&>::value,
+        optional, disabled
+    >::type move_assign_source;
+#endif
+
 public:
     typedef T value_type;
 
@@ -971,14 +996,10 @@ public:
 
     // 2 - copy-construct
 #if optional_CPP11_OR_GREATER
-    // template< typename U = T
-    //     optional_REQUIRES_T(
-    //         std::is_copy_constructible<U>::value
-    //         || std11::is_trivially_copy_constructible<U>::value
-    //     )
-    // >
-#endif
+    optional_constexpr14 optional( copy_source const & other )
+#else
     optional_constexpr14 optional( optional const & other )
+#endif
     : has_value_( other.has_value() )
     {
         if ( other.has_value() )
@@ -993,7 +1014,6 @@ public:
     template< typename U = T
         optional_REQUIRES_T(
             std11::is_move_constructible<U>::value
-            || std11::is_trivially_move_constructible<U>::value
         )
     >
     optional_constexpr14 optional( optional && other )
@@ -1194,13 +1214,7 @@ public:
     // 2 (C++98and later) - copy-assign from optional
 #if optional_CPP11_OR_GREATER
     // NOLINTNEXTLINE( cppcoreguidelines-c-copy-assignment-signature, misc-unconventional-assign-operator )
-    optional_REQUIRES_R(
-        optional &,
-        true
-//      std::is_copy_constructible<T>::value
-//      && std::is_copy_assignable<T>::value
-    )
-    operator=( optional const & other )
+    optional & operator=( copy_assign_source const & other )
         noexcept(
             std11::is_nothrow_move_assignable<T>::value
             && std11::is_nothrow_move_constructible<T>::value
@@ -1219,13 +1233,7 @@ public:
 
     // 3 (C++11) - move-assign from optional
     // NOLINTNEXTLINE( cppcoreguidelines-c-copy-assignment-signature, misc-unconventional-assign-operator )
-    optional_REQUIRES_R(
-        optional &,
-        true
-//      std11::is_move_constructible<T>::value
-//      && std::is_move_assignable<T>::value
-    )
-    operator=( optional && other ) noexcept
+    optional & operator=( move_assign_source && other ) noexcept
     {
         if      ( (has_value() == true ) && (other.has_value() == false) ) { reset(); }
         else if ( (has_value() == false) && (other.has_value() == true ) ) { initialize( std::move( *other ) ); }
